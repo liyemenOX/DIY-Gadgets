@@ -1,0 +1,25 @@
+# Components Used
+ESP32-C3 SuperMini
+1.3" SH1106 I2C OLED 
+MPU-6050 
+TP4056 module + 3.7V LiPo battery + slide switch
+
+# 3. Full Wiring Diagram
+
+[3.7V LiPo]
+  (+) ──► TP4056 B+
+  (-) ──► TP4056 B-
+
+TP4056 OUT+ ──[Slide Switch]──► SuperMini 5V
+TP4056 OUT- ──────────────────► SuperMini GND ──┬──► OLED GND (Pin 2)
+                                                └──► MPU6050 GND
+
+SuperMini 3V3 ──┬──► OLED VDD (Pin 1)
+                └──► MPU6050 VCC
+
+SuperMini GPIO 6 ──┬──► OLED SDA (Pin 4)
+                   └──► MPU6050 SDA
+
+SuperMini GPIO 7 ──┬──► OLED SCK (Pin 3)
+                   └──► MPU6050 SCL
+
