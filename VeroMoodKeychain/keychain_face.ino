@@ -3,31 +3,30 @@
 #include <Adafruit_SH110X.h>
 #include "esp_sleep.h"
 
-// ---------------- PIN & DISPLAY CONFIG ----------------
 #define SCREEN_WIDTH  128
 #define SCREEN_HEIGHT 64
 #define SDA_PIN       6
 #define SCL_PIN       7
-#define ROTATE_180    false  // Set true if the face appears upside down
+#define ROTATE_180    false  
 
-// Flip these if the eyes move opposite to how you mounted the MPU6050
+
 #define SWAP_XY       false
 #define INVERT_X      false
 #define INVERT_Y      false
 
-// ---------------- TIMING & SENSITIVITY ----------------
-#define IDLE_SLEEPY_MS         8000    // Drowsy face after 8s of no movement
-#define IDLE_SLEEP_MS          12000   // Sleep mode after 12s of no movement
-#define SLEEP_CHECK_US         250000ULL // Check gyro/accel every 250ms while asleep
 
-#define MOVE_ACCEL_THRESH      0.45f   // m/s^2 change to count as movement
-#define MOVE_GYRO_THRESH       0.25f   // rad/s rotation to count as movement
-#define VIBRATION_ACCEL_THRESH 5.20f   // Sudden jolt/vibration threshold (m/s^2)
-#define SHAKE_GYRO_THRESH      2.80f   // Fast twist/shake threshold (rad/s)
-#define SPIN_DIZZY_THRESH      5.80f   // Very fast spin threshold (rad/s)
-#define ANGRY_JOLT_COUNT       4       // Jolts within ~2.5s gaps to trigger anger
-#define WAKE_ACCEL_THRESH      0.80f   // m/s^2 change needed to wake from sleep
-#define WAKE_GYRO_THRESH       0.55f   // rad/s needed to wake from sleep
+#define IDLE_SLEEPY_MS         8000    
+#define IDLE_SLEEP_MS          12000  
+#define SLEEP_CHECK_US         250000ULL 
+
+#define MOVE_ACCEL_THRESH      0.45f   
+#define MOVE_GYRO_THRESH       0.25f   
+#define VIBRATION_ACCEL_THRESH 5.20f   
+#define SHAKE_GYRO_THRESH      2.80f   
+#define SPIN_DIZZY_THRESH      5.80f   
+#define ANGRY_JOLT_COUNT       4      
+#define WAKE_ACCEL_THRESH      0.80f   
+#define WAKE_GYRO_THRESH       0.55f   
 
 enum FaceState {
   FACE_AWAKE = 0,
@@ -45,18 +44,18 @@ Adafruit_SH1106G display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, -1);
 
 byte mpuAddr = 0;
 
-// Calibration baselines
+
 float baseAx = 0.0f, baseAy = 0.0f;
 float baseGx = 0.0f, baseGy = 0.0f, baseGz = 0.0f;
 
-// Smoothed face offset
+
 float smoothX = 0.0f;
 float smoothY = 0.0f;
 
-// Previous accel sample for motion delta detection
+
 float prevAx = 0.0f, prevAy = 0.0f, prevAz = 0.0f;
 
-// Animation timers & state
+
 unsigned long lastMoveTime    = 0;
 unsigned long nextBlinkTime   = 0;
 unsigned long blinkEndTime    = 0;
@@ -98,12 +97,12 @@ bool initMpuRaw() {
   mpuAddr = findI2CAddress(0x68, 0x69);
   if (mpuAddr == 0) return false;
 
-  // Works on genuine MPU6050 AND HW-123 / clone chips regardless of WHO_AM_I
-  writeMpuReg(0x6B, 0x00); // Wake up
+  
+  writeMpuReg(0x6B, 0x00); 
   delay(50);
-  writeMpuReg(0x1A, 0x04); // DLPF ~21Hz
-  writeMpuReg(0x1B, 0x08); // Gyro ±500 deg/s
-  writeMpuReg(0x1C, 0x08); // Accel ±4g
+  writeMpuReg(0x1A, 0x04); 
+  writeMpuReg(0x1B, 0x08); 
+  writeMpuReg(0x1C, 0x08); 
 
   Serial.print("MPU found at 0x");
   Serial.print(mpuAddr, HEX);
@@ -129,7 +128,7 @@ bool readMpu(float &ax, float &ay, float &az, float &gx, float &gy, float &gz) {
   int16_t rawAx = (int16_t)((buf[0] << 8) | buf[1]);
   int16_t rawAy = (int16_t)((buf[2] << 8) | buf[3]);
   int16_t rawAz = (int16_t)((buf[4] << 8) | buf[5]);
-  // buf[6..7] is temperature
+ 
   int16_t rawGx = (int16_t)((buf[8] << 8) | buf[9]);
   int16_t rawGy = (int16_t)((buf[10] << 8) | buf[11]);
   int16_t rawGz = (int16_t)((buf[12] << 8) | buf[13]);
@@ -207,7 +206,7 @@ void drawThickLine(int x0, int y0, int x1, int y1, uint16_t color) {
 }
 
 void drawHappyEye(int cx, int cy) {
-  // Cute "^" happy arch
+  
   for (int t = 0; t < 3; t++) {
     display.drawLine(cx - 11, cy + 4 - t, cx, cy - 6 - t, SH110X_WHITE);
     display.drawLine(cx, cy - 6 - t, cx + 11, cy + 4 - t, SH110X_WHITE);
@@ -215,13 +214,13 @@ void drawHappyEye(int cx, int cy) {
 }
 
 void drawDizzyEye(int cx, int cy) {
-  // Thick "X" dizzy eye
+ 
   drawThickLine(cx - 9, cy - 9, cx + 9, cy + 9, SH110X_WHITE);
   drawThickLine(cx - 9, cy + 9, cx + 9, cy - 9, SH110X_WHITE);
 }
 
 void drawAngerMark(int x, int y) {
-  // Classic pulsing anime anger symbol
+ 
   display.drawLine(x,     y + 3, x + 3, y + 3, SH110X_WHITE);
   display.drawLine(x + 3, y,     x + 3, y + 3, SH110X_WHITE);
   display.drawLine(x + 6, y,     x + 6, y + 3, SH110X_WHITE);
@@ -234,34 +233,34 @@ void drawAngerMark(int x, int y) {
 
 void drawMouth(int mx, int my, int state) {
   if (state == FACE_AWAKE || state == FACE_WINK) {
-    // Cute small smile
+    
     drawThickLine(mx - 6, my - 1, mx - 3, my + 2, SH110X_WHITE);
     drawThickLine(mx - 3, my + 2, mx + 3, my + 2, SH110X_WHITE);
     drawThickLine(mx + 3, my + 2, mx + 6, my - 1, SH110X_WHITE);
   } else if (state == FACE_HAPPY) {
-    // Cheerful open smile
+    
     display.fillRoundRect(mx - 8, my - 2, 16, 8, 4, SH110X_WHITE);
     display.fillRect(mx - 8, my - 2, 16, 3, SH110X_BLACK);
   } else if (state == FACE_SURPRISED) {
-    // Small "o" mouth
+    
     display.drawCircle(mx, my + 1, 4, SH110X_WHITE);
     display.drawCircle(mx, my + 1, 3, SH110X_WHITE);
   } else if (state == FACE_ANGRY) {
-    // Grumpy frown
+    
     drawThickLine(mx - 7, my + 3, mx - 3, my - 1, SH110X_WHITE);
     drawThickLine(mx - 3, my - 1, mx + 3, my - 1, SH110X_WHITE);
     drawThickLine(mx + 3, my - 1, mx + 7, my + 3, SH110X_WHITE);
   } else if (state == FACE_DIZZY) {
-    // Wavy zig-zag mouth
+   
     display.drawLine(mx - 8, my + 1, mx - 4, my - 2, SH110X_WHITE);
     display.drawLine(mx - 4, my - 2, mx,     my + 2, SH110X_WHITE);
     display.drawLine(mx,     my + 2, mx + 4, my - 2, SH110X_WHITE);
     display.drawLine(mx + 4, my - 2, mx + 8, my + 1, SH110X_WHITE);
   } else if (state == FACE_DROWSY || state == FACE_ASLEEP) {
-    // Tiny yawn / sleep mouth
+    
     display.drawCircle(mx, my + 1, 2, SH110X_WHITE);
   } else {
-    // Blink neutral line
+
     display.drawLine(mx - 4, my + 1, mx + 4, my + 1, SH110X_WHITE);
   }
 }
@@ -269,7 +268,7 @@ void drawMouth(int mx, int my, int state) {
 void drawFace(int dx, int dy, int state) {
   display.clearDisplay();
 
-  // Tremble slightly when angry or dizzy
+
   if (state == FACE_ANGRY) {
     dx += random(-2, 3);
     dy += random(-1, 2);
@@ -281,7 +280,7 @@ void drawFace(int dx, int dy, int state) {
   int rx = 88 + dx;
   int ey = 25 + dy;
 
-  // Mouth moves slightly less than eyes for a 3D head-turn feel
+  
   int mx = 64 + (int)(dx * 0.55f);
   int my = 50 + (int)(dy * 0.45f);
 
@@ -306,10 +305,10 @@ void drawFace(int dx, int dy, int state) {
     case FACE_ANGRY:
       display.fillRoundRect(lx - 12, ey - 12, 24, 24, 6, SH110X_WHITE);
       display.fillRoundRect(rx - 12, ey - 12, 24, 24, 6, SH110X_WHITE);
-      // Cut inward slanted eyebrows (\ /)
+      
       display.fillTriangle(lx - 13, ey - 13, lx + 13, ey - 13, lx + 13, ey - 1, SH110X_BLACK);
       display.fillTriangle(rx - 13, ey - 13, rx + 13, ey - 13, rx - 13, ey - 1, SH110X_BLACK);
-      // Flashing anime anger mark
+     
       if ((millis() / 200) % 2 == 0) {
         drawAngerMark(112, 4);
       }
@@ -353,14 +352,13 @@ void drawFace(int dx, int dy, int state) {
 }
 
 void playBootAnimation() {
-  // Start closed -> drowsy -> double blink -> look left/right -> happy!
+
   drawFace(0, 0, FACE_BLINK);
   delay(220);
 
   drawFace(0, 0, FACE_DROWSY);
   delay(180);
 
-  // Double blink
   for (int i = 0; i < 2; i++) {
     drawFace(0, 0, FACE_AWAKE);
     delay(160);
@@ -368,20 +366,20 @@ void playBootAnimation() {
     delay(110);
   }
 
-  // Quick look left & right
+  
   drawFace(-8, 0, FACE_AWAKE);
   delay(220);
   drawFace(8, 0, FACE_AWAKE);
   delay(220);
 
-  // Happy greeting!
+ 
   drawFace(0, 0, FACE_HAPPY);
   delay(450);
   drawFace(0, 0, FACE_AWAKE);
 }
 
 void enterSleepMode() {
-  // Animate "z -> zZ -> zZz" before turning off OLED
+  
   for (int i = 0; i < 4; i++) {
     drawFace(0, 2, FACE_ASLEEP);
     delay(320);
@@ -394,7 +392,6 @@ void enterSleepMode() {
   float restAx = 0, restAy = 0, restAz = 0, gx = 0, gy = 0, gz = 0;
   readMpu(restAx, restAy, restAz, gx, gy, gz);
 
-  // Low-power Light Sleep loop: wakes briefly every 250ms to check motion
   while (true) {
     esp_sleep_enable_timer_wakeup(SLEEP_CHECK_US);
     esp_light_sleep_start();
@@ -421,7 +418,7 @@ void enterSleepMode() {
   lastMoveTime = millis();
   nextBlinkTime = lastMoveTime + random(2000, 4000);
 
-  // Cute wake-up blink -> happy face
+  
   drawFace(0, 0, FACE_BLINK);
   delay(120);
   happyEndTime = millis() + 900;
@@ -474,7 +471,7 @@ void loop() {
 
   unsigned long now = millis();
 
-  // 1. Detect movement & vibration/shake intensity
+  
   float dAccel = fabsf(ax - prevAx) + fabsf(ay - prevAy) + fabsf(az - prevAz);
   prevAx = ax;
   prevAy = ay;
@@ -489,7 +486,6 @@ void loop() {
     lastMoveTime = now;
   }
 
-  // Count repeated vibrations/shakes in a short span -> ANGRY!
   if (gyroMag > SPIN_DIZZY_THRESH) {
     dizzyEndTime = now + 1800;
   } else if ((dAccel > VIBRATION_ACCEL_THRESH || gyroMag > SHAKE_GYRO_THRESH) &&
@@ -509,19 +505,19 @@ void loop() {
     }
   }
 
-  // Decay vibration counter when calm
+
   if (vibrationCount > 0 && (now - lastJoltTime > 3000)) {
     vibrationCount = 0;
   }
 
-  // 2. Check idle timeout -> enter Sleep Mode
+  
   unsigned long idleTime = now - lastMoveTime;
   if (idleTime >= IDLE_SLEEP_MS) {
     enterSleepMode();
     return;
   }
 
-  // 3. Map tilt + gyro motion into synchronized eye & mouth offsets
+
   float tiltX = (ax - baseAx);
   float tiltY = (ay - baseAy);
 
@@ -542,11 +538,11 @@ void loop() {
   smoothX += (targetX - smoothX) * 0.30f;
   smoothY += (targetY - smoothY) * 0.30f;
 
-  // 4. Blink & occasional Wink scheduling
+  
   if (!isBlinking && now >= nextBlinkTime) {
     isBlinking = true;
     blinkCounter++;
-    blinkIsWink = (blinkCounter % 4 == 0); // Wink every 4th blink
+    blinkIsWink = (blinkCounter % 4 == 0); 
     blinkEndTime = now + (blinkIsWink ? 240 : 110);
   }
   if (isBlinking && now >= blinkEndTime) {
@@ -554,7 +550,7 @@ void loop() {
     nextBlinkTime = now + random(2200, 4400);
   }
 
-  // 5. Pick face expression by priority & draw
+ 
   int state = FACE_AWAKE;
   if (idleTime >= IDLE_SLEEPY_MS) {
     state = FACE_DROWSY;
